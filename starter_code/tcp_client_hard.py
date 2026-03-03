@@ -41,6 +41,16 @@ def main():
         ## That means, you cannot manually type the answer as previous game
         ## 2) If you lose any round in the middle, the server will shutdown the socket, too 
 
+        TOTAL_ROUNDS = 100
+        # Pre-encoded byte map for fastest lookup (no encoding overhead)
+        win_map = {'P': 'S', 'S': 'R', 'R': 'P'}
+
+        for _ in range(TOTAL_ROUNDS):
+            server_choice = client_socket.recv(1).decode('utf-8')
+            your_choice = win_map[server_choice]
+            client_socket.send(your_choice.encode('utf-8'))
+    
+
         # After 100 rounds, receive final victory message
         final_message = client_socket.recv(1024).decode('utf-8')
         if final_message:

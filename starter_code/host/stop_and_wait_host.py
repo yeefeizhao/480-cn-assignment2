@@ -46,7 +46,14 @@ class StopAndWaitHost(Host, ABC):
         #  REPLACE the pass with your code
         packets_received = self.network_interface.receive_all()
         for packet in packets_received:
-            pass
+            rtt = current_time - packet.sent_timestamp
+            
+            self.timeout_calculator.add_data_point(rtt)
+            
+            self.last_acked_sequence_number = packet.sequence_number
+            
+            self.inflight_packet = None
+            self.inflight_timeout = None
 
         # TODO: STEP 2 - Retry any messages that have timed out
         #  - When you transmit a packet (in steps 2 and 3), you should track that message as inflight
@@ -58,7 +65,17 @@ class StopAndWaitHost(Host, ABC):
         #      - Use the transmit() function of the network interface to send the packet
         #  REPLACE the pass with your code
         if self.inflight_packet is not None and self.inflight_timeout < current_time:
-            pass
+            retransmit_packet = Packet(
+                sent_timestamp=current_time,
+                sequence_number=self.inflight_packet.sequence_number,
+                retransmission_flag=True
+            )
+            
+            self.network_interface.transmit(retransmit_packet)
+            print(f"[Tick {current_time}] RETRANSMIT: Sequence {retransmit_packet.sequence_number}")
+            
+            self.inflight_packet = retransmit_packet
+            self.inflight_timeout = current_time + self.timeout_calculator.timeout()
         
         # TODO: STEP 3 - Transmit new messages 
         #  - When you transmit a packet (in steps 2 and 3), you should track that message as inflight
@@ -69,7 +86,19 @@ class StopAndWaitHost(Host, ABC):
         #      - Use the transmit() function of the network interface to send the packet
         #  REPLACE the pass with your code
         if self.inflight_packet is None:
-            pass
+            next_seq_num = self.advance_sequence_number()
+            
+            new_packet = Packet(
+                sent_timestamp=current_time,
+                sequence_number=next_seq_num,
+                retransmission_flag=False
+            )
+            
+            self.network_interface.transmit(new_packet)
+            print(f"[Tick {current_time}] TRANSMIT: Sequence {new_packet.sequence_number}")
+            
+            self.inflight_packet = new_packet
+            self.inflight_timeout = current_time + self.timeout_calculator.timeout()
 
         # STEP 4 - Return
         #  - Return the largest in-order sequence number
